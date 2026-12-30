@@ -4,22 +4,21 @@ A single-line progress bar and activity spinner for Paper CLI programs, adapted 
 
 ## Try it
 
-Run the demo from an interactive terminal. The checkout uses the terminal helpers from `@utils/cli` 0.3.0, available from its GitHub repository.
+Run the demo from an interactive terminal.
 
 ```sh
 git clone https://github.com/nedobylskiy/paper-gauge
 cd paper-gauge
-git clone https://github.com/Paperclip-lang/utils-cli paper_modules/@utils/cli
+paperclip install
 paper run examples/download.paper
 ```
 
 ## Use it in a project
 
-Clone both packages into your project's `paper_modules` directory.
+Install the package and its terminal dependency through Paperclip.
 
 ```sh
-git clone https://github.com/nedobylskiy/paper-gauge paper_modules/paper-gauge
-git clone https://github.com/Paperclip-lang/utils-cli paper_modules/@utils/cli
+paperclip add paper-gauge
 ```
 
 ```typescript
