@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 1,
+  "name": "paper-gauge",
+  "version": "0.1.0",
+  "description": "Single-line terminal progress bars and activity indicators for Paper.",
+  "license": "ISC",
+  "repository": "https://github.com/nedobylskiy/paper-gauge",
+  "main": "./src/gauge.paper",
+  "exports": {
+    ".": "./src/gauge.paper",
+    "./render": "./src/render.paper"
+  },
+  "files": ["src", "README.md", "LICENSE"],
+  "engines": { "paper": "^0.3.0" }
+}

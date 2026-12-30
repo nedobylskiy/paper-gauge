@@ -1,0 +1,22 @@
+import { Gauge } from "../src/gauge";
+import { process } from "std:process";
+
+extern function sleepMs(ms: u32): void from "kernel32.dll" as "Sleep";
+extern function sleepUs(us: u32): i32 from "libc.so.6" as "usleep";
+
+function main(): void {
+    const gauge = new Gauge();
+    gauge.show("Downloading", "Starting", 0.0);
+    for (let step: i32 = 1; step <= 20; step++) {
+        unsafe {
+            if (process.platform == "win32") {
+                sleepMs(75);
+            } else {
+                sleepUs(75000);
+            }
+        }
+        gauge.show("Downloading", "package.tar", (step as f64) / 20.0);
+        gauge.pulse();
+    }
+    gauge.finish();
+}

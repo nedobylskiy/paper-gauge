@@ -1,0 +1,149 @@
+import { Duration, Instant, Time } from "std:time";
+import { renderGauge, clampProgress, clampWidth, repeatCell } from "./render";
+import { configuredWidth, runningOnWindows, stdoutIsTerminal, writeStdout } from "./terminal";
+
+export class Gauge {
+    private windows: bool;
+    private enabled: bool;
+    private visible: bool;
+    private drawnWidth: usize;
+    private lastLine: string;
+    private lastDraw: Instant;
+    private intervalMs: u64;
+    private width: usize;
+    private unicode: bool;
+    private section: string;
+    private subsection: string;
+    private completed: f64;
+    private frame: usize;
+
+    constructor() {
+        const windows = runningOnWindows();
+        this.windows = windows;
+        this.enabled = stdoutIsTerminal(windows);
+        this.visible = false;
+        this.drawnWidth = 0;
+        this.lastLine = "";
+        this.lastDraw = Time.now();
+        this.intervalMs = 50;
+        this.width = clampWidth(configuredWidth());
+        this.unicode = false;
+        this.section = "";
+        this.subsection = "";
+        this.completed = 0.0;
+        this.frame = 0;
+    }
+
+    isEnabled(): bool { return this.enabled; }
+
+    enable(): void { this.enabled = true; }
+
+    disable(): void {
+        this.hide();
+        this.enabled = false;
+    }
+
+    setWidth(width: usize): void {
+        this.width = clampWidth(width);
+        this.refresh();
+    }
+
+    setUnicode(enabled: bool): void {
+        this.unicode = enabled;
+        this.refresh();
+    }
+
+    setUpdateInterval(milliseconds: u64): void {
+        this.intervalMs = milliseconds;
+    }
+
+    show(section: string): void {
+        const completed = this.completed;
+        this.show(section, completed);
+    }
+
+    show(section: string, completed: f64): void {
+        if (!this.enabled) return;
+        this.present(section, completed);
+    }
+
+    show(section: string, subsection: string, completed: f64): void {
+        if (!this.enabled) return;
+        if (this.subsection != subsection) this.subsection = copy subsection;
+        this.present(section, completed);
+    }
+
+    private present(section: string, completed: f64): void {
+        if (this.section != section) this.section = copy section;
+        this.completed = clampProgress(completed);
+        this.visible = true;
+        this.draw(completed >= 1.0);
+    }
+
+    pulse(): void {
+        if (!this.enabled || !this.visible) return;
+        this.frame = (this.frame + 1) % 4;
+        this.draw(false);
+    }
+
+    pulse(subsection: string): void {
+        if (!this.enabled || !this.visible) return;
+        if (this.subsection != subsection) this.subsection = copy subsection;
+        this.pulse();
+    }
+
+    refresh(): void {
+        if (this.visible) this.draw(true);
+    }
+
+    hide(): void {
+        this.visible = false;
+        this.clearLine();
+    }
+
+    private clearLine(): void {
+        if (this.drawnWidth == 0) return;
+        writeStdout(this.windows, "\r" + repeatCell(" ", this.drawnWidth) + "\r");
+        this.drawnWidth = 0;
+        this.lastLine = "";
+    }
+
+    finish(): void {
+        if (!this.visible) return;
+        this.completed = 1.0;
+        this.draw(true);
+        if (this.drawnWidth != 0) writeStdout(this.windows, "\n");
+        this.visible = false;
+        this.drawnWidth = 0;
+        this.lastLine = "";
+    }
+
+    drop(): void {
+        this.hide();
+    }
+
+    private draw(force: bool): void {
+        const width = this.width;
+
+        if (!force && this.drawnWidth != 0 &&
+            Duration.toNanoseconds(Time.elapsed(this.lastDraw)) / 1000000 < this.intervalMs) return;
+
+        const line = renderGauge(this.section, this.subsection, this.completed, this.frame, width, this.unicode);
+        if (line.length == 0) {
+            this.clearLine();
+            return;
+        }
+        if (line == this.lastLine) return;
+
+        let erase = "\r";
+        if (this.drawnWidth != 0) {
+            erase = "\r" + repeatCell(" ", this.drawnWidth) + "\r";
+        }
+        writeStdout(this.windows, erase + line);
+        // UTF-8 byte length bounds display cells for the characters we emit.
+        this.drawnWidth = line.length;
+        if (this.drawnWidth > width) this.drawnWidth = width;
+        this.lastLine = copy line;
+        this.lastDraw = Time.now();
+    }
+}

@@ -1,0 +1,47 @@
+import { Gauge } from "../src/gauge";
+import { renderGauge } from "../src/render";
+import { argv } from "std:process";
+
+function abandonedGauge(): void {
+    const gauge = new Gauge();
+    gauge.enable();
+    gauge.setWidth(20);
+    gauge.show("discard", 0.0);
+}
+
+function main(): void {
+    if (argv.length == 1) {
+        const gauge = new Gauge();
+        print(gauge.isEnabled());
+        gauge.show("quiet", 0.5);
+        gauge.finish();
+        return;
+    }
+    if (argv[1] == "render") {
+        print(renderGauge("Fetch", "lib", 0.5, 0, 30, false));
+        print(renderGauge("ignored", "", -1.0, 0, 7, false));
+        print(renderGauge("ignored", "", 4.0, 0, 7, false));
+        print(renderGauge("Жжa", "", 0.5, 1, 16, true));
+        print(renderGauge("日本a", "", 0.5, 1, 16, false));
+        print(renderGauge("a\rb\nc\x1b", "", 1.0, 2, 30, false));
+        print(renderGauge("ignored", "", 1.0, 0, 3, false) == "");
+        print(renderGauge("", "", 0.29, 0, 7, false));
+        return;
+    }
+    const gauge = new Gauge();
+    gauge.enable();
+    gauge.setWidth(30);
+    gauge.setUpdateInterval(60000);
+    gauge.show("Fetch", 0.0);
+    gauge.pulse("lib");
+    gauge.show("Fetch", 0.5);
+    gauge.refresh();
+    gauge.hide();
+    gauge.disable();
+    gauge.show("ignored", 0.9);
+    gauge.enable();
+    gauge.show("Done", "", 0.75);
+    gauge.setWidth(7);
+    gauge.finish();
+    abandonedGauge();
+}

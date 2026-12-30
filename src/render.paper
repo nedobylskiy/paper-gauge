@@ -1,0 +1,136 @@
+export function clampProgress(completed: f64): f64 {
+    if (!(completed > 0.0)) return 0.0;
+    if (completed >= 1.0) return 1.0;
+    return completed;
+}
+
+export function clampWidth(width: usize): usize {
+    if (width > 512) return 512;
+    return width;
+}
+
+export function repeatCell(cell: string, count: usize): string {
+    let output = "";
+    for (let i: usize = 0; i < count; i++) {
+        output = output + cell;
+    }
+    return move output;
+}
+
+// Decode one UTF-8 scalar so clipping cannot split a character. Charge two
+// cells for non-ASCII labels to leave room for wide and ambiguous characters.
+function clipLabel(label: string, limit: usize): string {
+    let output = "";
+    let cells: usize = 0;
+    let start: usize = 0;
+    while (start < label.length) {
+        const first = label[start] as u32;
+        let scalar = first;
+        let size: usize = 1;
+        if (first >= 194 && first <= 244) {
+            if (first < 224) {
+                size = 2;
+                scalar = first - 192;
+            } else if (first < 240) {
+                size = 3;
+                scalar = first - 224;
+            } else {
+                size = 4;
+                scalar = first - 240;
+            }
+        }
+        if (size > label.length - start) break;
+        let valid = first < 128 || size > 1;
+        for (let i: usize = 1; i < size; i++) {
+            const next = label[start + i] as u32;
+            if (next < 128 || next > 191) {
+                valid = false;
+                break;
+            }
+            scalar = scalar * 64 + next - 128;
+        }
+        if (!valid) {
+            start++;
+            continue;
+        }
+        const end = start + size;
+        if (scalar < 32 || (scalar >= 127 && scalar <= 159) ||
+            (scalar >= 8232 && scalar <= 8238) || (scalar >= 8294 && scalar <= 8297) ||
+            (size == 3 && scalar < 2048) || (size == 4 && scalar < 65536) ||
+            (scalar >= 55296 && scalar <= 57343) || scalar > 1114111) {
+            start = end;
+            continue;
+        }
+        let cost: usize = 1;
+        if (scalar > 127) cost = 2;
+        if (cost > limit - cells) break;
+        output = output + label.slice(start, end);
+        cells = cells + cost;
+        start = end;
+    }
+    return move output;
+}
+
+function decimal(value: usize): string {
+    const digits = "0123456789";
+    const digit = value % 10;
+    if (value < 10) return digits.slice(digit, digit + 1);
+    return decimal(value / 10) + digits.slice(digit, digit + 1);
+}
+
+function spinner(frame: usize): string {
+    const frames = "|/-\\";
+    const index = frame % 4;
+    return frames.slice(index, index + 1);
+}
+
+function completedCells(progress: f64, total: usize): usize {
+    let low: usize = 0;
+    let high = total;
+    while (low < high) {
+        const middle = (low + high + 1) / 2;
+        if (progress >= (middle as f64) / (total as f64)) {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    return low;
+}
+
+// A width is the number of cells available to the gauge, excluding the
+// terminal's final column. Zero cells produces an empty line.
+export function renderGauge(section: string, subsection: string, completed: f64,
+                                frame: usize, width: usize, unicode: bool): string {
+    const available = clampWidth(width);
+    const progress = clampProgress(completed);
+    const percent = completedCells(progress, 100);
+    const suffix = decimal(percent) + "%";
+    if (available < suffix.length) return "";
+    if (available < 12) return copy suffix;
+
+    let barWidth = (available - 8) / 2;
+    if (barWidth > 24) barWidth = 24;
+    const filled = completedCells(progress, barWidth);
+    let bar = "";
+    if (unicode) {
+        bar = repeatCell("█", filled) + repeatCell("░", barWidth - filled);
+    } else {
+        bar = repeatCell("#", filled) + repeatCell("-", barWidth - filled);
+    }
+    const prefix = spinner(frame) + " [" + bar + "] " + suffix;
+    const prefixWidth = barWidth + 5 + suffix.length;
+    if (prefixWidth + 1 >= available) return copy prefix;
+
+    let label = copy section;
+    if (subsection.length != 0) {
+        if (section.length == 0) {
+            label = copy subsection;
+        } else {
+            label = section + " / " + subsection;
+        }
+    }
+    const clipped = clipLabel(label, available - prefixWidth - 1);
+    if (clipped.length == 0) return copy prefix;
+    return prefix + " " + clipped;
+}
