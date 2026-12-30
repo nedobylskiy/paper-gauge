@@ -11,5 +11,6 @@
     "./render": "./src/render.paper"
   },
   "files": ["src", "README.md", "LICENSE"],
-  "engines": { "paper": "^0.3.0" }
+  "engines": { "paper": "^0.3.0" },
+  "dependencies": { "@utils/cli": "0.3.0" }
 }

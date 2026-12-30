@@ -1,9 +1,15 @@
 import { Duration, Instant, Time } from "std:time";
 import { renderGauge, clampProgress, clampWidth, repeatCell } from "./render";
-import { configuredWidth, runningOnWindows, stdoutIsTerminal, writeStdout } from "./terminal";
+import { env, process } from "std:process";
+import { columnsFromEnvironment, isStdoutTerminal, writeStdout } from "@utils/cli/terminal";
+
+function defaultWidth(): usize {
+    const columns = columnsFromEnvironment();
+    if (columns == 0) return 79;
+    return clampWidth(columns - 1);
+}
 
 export class Gauge {
-    private windows: bool;
     private enabled: bool;
     private visible: bool;
     private drawnWidth: usize;
@@ -18,15 +24,13 @@ export class Gauge {
     private frame: usize;
 
     constructor() {
-        const windows = runningOnWindows();
-        this.windows = windows;
-        this.enabled = stdoutIsTerminal(windows);
+        this.enabled = isStdoutTerminal() && (process.platform == "win32" || env.get("TERM") != "dumb");
         this.visible = false;
         this.drawnWidth = 0;
         this.lastLine = "";
         this.lastDraw = Time.now();
         this.intervalMs = 50;
-        this.width = clampWidth(configuredWidth());
+        this.width = defaultWidth();
         this.unicode = false;
         this.section = "";
         this.subsection = "";
@@ -103,7 +107,7 @@ export class Gauge {
 
     private clearLine(): void {
         if (this.drawnWidth == 0) return;
-        writeStdout(this.windows, "\r" + repeatCell(" ", this.drawnWidth) + "\r");
+        writeStdout("\r" + repeatCell(" ", this.drawnWidth) + "\r");
         this.drawnWidth = 0;
         this.lastLine = "";
     }
@@ -112,7 +116,7 @@ export class Gauge {
         if (!this.visible) return;
         this.completed = 1.0;
         this.draw(true);
-        if (this.drawnWidth != 0) writeStdout(this.windows, "\n");
+        if (this.drawnWidth != 0) writeStdout("\n");
         this.visible = false;
         this.drawnWidth = 0;
         this.lastLine = "";
@@ -139,7 +143,7 @@ export class Gauge {
         if (this.drawnWidth != 0) {
             erase = "\r" + repeatCell(" ", this.drawnWidth) + "\r";
         }
-        writeStdout(this.windows, erase + line);
+        writeStdout(erase + line);
         // UTF-8 byte length bounds display cells for the characters we emit.
         this.drawnWidth = line.length;
         if (this.drawnWidth > width) this.drawnWidth = width;
